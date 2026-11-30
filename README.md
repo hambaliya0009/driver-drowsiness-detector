@@ -1,6 +1,6 @@
 # Driver drowsiness detector
 
-**[▶ Try the live demo](https://YOUR-USERNAME.github.io/driver-drowsiness-detector/)** (runs in your browser, nothing to install)
+**[▶ Try the live demo](https://hambaliya0009.github.io/driver-drowsiness-detector/)** (runs in your browser, nothing to install)
 
 An in-car safety idea: a camera watches the driver's face, a YOLOv5 model labels each frame **awake** or
 **drowsy**, and if the driver looks drowsy for 2 seconds in a row it raises a pull-over alert with a sound.
