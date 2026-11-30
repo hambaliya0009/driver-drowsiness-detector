@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driver Drowsiness Detector</title>
+<meta name="description" content="Live awake/drowsy detection in your browser with a YOLOv5 model, plus a human-reviewed way to help it learn new faces.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#5b6470;--line:#e2e5ea;--accent:#3b5bdb;--ok:#2b8a3e;--bad:#c92a2a;--warnbg:#fff4e6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1a1e24;--text:#e8eaed;--muted:#9aa3ae;--line:#2c323a;--accent:#7b93ff;--ok:#51cf66;--bad:#ff6b6b;--warnbg:#2b2214}}
+:root[data-theme="dark"]{--bg:#111418;--card:#1a1e24;--text:#e8eaed;--muted:#9aa3ae;--line:#2c323a;--accent:#7b93ff;--ok:#51cf66;--bad:#ff6b6b;--warnbg:#2b2214}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.9rem;margin:.2em 0}
+h2{font-size:1.25rem;margin:0 0 .6em}
+p{margin:.4em 0 .8em}
+.muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:18px 0}
+.stage{position:relative;width:100%;max-width:720px;margin:0 auto;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage video{opacity:0}
+.snapwrap canvas{display:block;width:100%;max-width:720px;margin:0 auto;border-radius:10px;touch-action:none;cursor:crosshair}
+.placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;text-align:center;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);padding:9px 16px;border-radius:9px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.status{margin:12px auto 0;max-width:720px;text-align:center;padding:12px;border-radius:10px;font-weight:600;font-size:1.15rem;border:1px solid var(--line)}
+.status.alert{background:var(--bad);color:#fff;border-color:var(--bad);font-size:1.4rem;animation:pulse .8s infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:.6}}
+.status.awake{color:var(--ok)} .status.drowsy{color:var(--bad)}
+.progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;max-width:720px;margin:8px auto}
+.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+label.radio{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);padding:6px 12px;border-radius:8px;cursor:pointer}
+details{border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin:12px 0}
+details summary{cursor:pointer;font-weight:600}
+input[type=text],input[type=password]{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);min-width:0;flex:1 1 220px}
+.receipt{background:var(--warnbg);border-radius:9px;padding:12px 14px;margin-top:12px}
+code{background:var(--bg);border:1px solid var(--line);padding:1px 6px;border-radius:5px;word-break:break-all}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.flow div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.95rem}
+.flow b{display:block;margin-bottom:2px}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:.9rem;text-align:center;margin-top:30px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <h1>😴 Driver drowsiness detector</h1>
+  <p>A YOLOv5 model looks at your face and says <b>awake</b> or <b>drowsy</b>. If you look drowsy for a couple of
+     seconds, it raises a pull-over alert. The model runs <b>entirely in your browser</b>: your camera video never
+     leaves your device.</p>
+  <p class="muted">It was trained on only 80 photos of one person, so it will often be wrong about you. If it is,
+     you can help it learn (optional, reviewed by a human first). This is a portfolio demo, not a safety device.
+     Never use it while driving.</p>
+
+  <section class="card" aria-labelledby="live-h">
+    <h2 id="live-h">1 · Try it live</h2>
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="placeholder" id="placeholder">Press “Start camera”. The model (≈28 MB) downloads once, then everything runs on your device.</div>
+    </div>
+    <div class="progress hidden" id="progress"><div></div></div>
+    <div class="status" id="status">Not started</div>
+    <div class="row" style="justify-content:center">
+      <button class="primary" id="startBtn">Start camera</button>
+      <button id="stopBtn" disabled>Stop</button>
+      <label class="radio"><input type="checkbox" id="sound" checked> Alarm sound</label>
+      <span class="muted" id="fps"></span>
+    </div>
+    <p class="muted" style="text-align:center">Tip: close your eyes and let your head drop a little to see the alert.</p>
+  </section>
+
+  <section class="card" aria-labelledby="fix-h">
+    <h2 id="fix-h">2 · Wrong answer? Help it learn</h2>
+    <p>Take a snapshot, pick the right answer, and drag on the photo to draw a box around your face. Nothing is sent
+       unless you tick the consent box and press send.</p>
+    <div class="row"><button id="snapBtn" disabled>📸 Take snapshot</button><span class="muted" id="snapHint">Start the camera first.</span></div>
+    <div id="fixArea" class="hidden">
+      <div class="snapwrap"><canvas id="snapCanvas" aria-label="Snapshot: drag to draw a box around your face"></canvas></div>
+      <p class="muted" id="guessText"></p>
+      <div class="row">
+        <span>The right answer is:</span>
+        <label class="radio"><input type="radio" name="cls" value="awake"> awake</label>
+        <label class="radio"><input type="radio" name="cls" value="drowsy"> drowsy</label>
+      </div>
+      <details>
+        <summary>How your photo is used (please read)</summary>
+        <div id="consentText"></div>
+      </details>
+      <label class="row" style="align-items:flex-start"><input type="checkbox" id="consent" style="margin-top:5px">
+        <span>I am 18 or older, this is my own face, and I agree to the terms above.</span></label>
+      <div class="row"><button class="primary" id="sendBtn">Send for review</button><span id="sendMsg" class="muted"></span></div>
+      <div id="receipt" class="receipt hidden"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="del-h">
+    <h2 id="del-h">3 · Delete my photo</h2>
+    <p class="muted">Use the ID and code you got after sending. Works whether your photo is waiting or already approved.</p>
+    <div class="row">
+      <input type="text" id="delId" placeholder="Submission ID" autocomplete="off">
+      <input type="password" id="delCode" placeholder="Delete code" autocomplete="off">
+      <button id="delBtn">Delete</button>
+    </div>
+    <p id="delMsg"></p>
+  </section>
+
+  <section class="card" aria-labelledby="how-h">
+    <h2 id="how-h">How the learning loop works</h2>
+    <div class="flow">
+      <div><b>1. You correct it</b>Opt-in photo, label and box go to a private queue.</div>
+      <div><b>2. Human review</b>The owner approves or rejects each photo. Rejected ones are deleted.</div>
+      <div><b>3. Retrain</b>Approved photos are added to the training set in YOLO format.</div>
+      <div><b>4. Only if better</b>The new model goes live only if it scores at least as well on held-out photos.</div>
+    </div>
+  </section>
+
+  <footer>
+    YOLOv5s fine-tuned at 320 px · exported to ONNX · runs with ONNX Runtime Web ·
+    <span id="repoLink"></span>
+  </footer>
+</main>
+
+<script src="config.js"></script>
+<script src="vendor/ort.wasm.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

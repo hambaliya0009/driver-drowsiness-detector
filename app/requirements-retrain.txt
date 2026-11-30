@@ -1,0 +1,5 @@
+# Extra packages for retrain.py (YOLOv5 training + ONNX export), on top of requirements.txt.
+-r requirements.txt
+-r ../showcase/requirements.txt
+onnx>=1.15
+onnxscript

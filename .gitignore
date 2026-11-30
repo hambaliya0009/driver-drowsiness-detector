@@ -1,0 +1,25 @@
+# --- Never commit these ---
+.env
+*.env
+owner.env*
+secrets*
+# Face photos and training data (privacy: only code and the trained model go public)
+data/
+data_split/
+submissions/
+*.jpg
+*.jpeg
+# Training outputs and big weights (the website uses docs/model/best.onnx, which IS committed)
+*.pt
+yolov5/
+app/retrain_work/
+app/retrain_runs/
+app/retrain_state.json
+app/models_archive/
+runs/
+# Python / OS clutter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

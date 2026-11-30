@@ -1,0 +1,8 @@
+# Honest split for the awake/drowsy detector (built by ../make_split.py).
+# Training and validation images are different photos, so the val score is real.
+path: ../data_split   # dataset root, relative to the yolov5 folder
+train: images/train   # 62 photos
+val: images/val       # 16 photos, held out as the last block of each capture burst
+
+nc: 2
+names: ['awake', 'drowsy']

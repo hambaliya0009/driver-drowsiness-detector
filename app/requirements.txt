@@ -1,0 +1,7 @@
+# For the owner tool (app.py: review queue + local demo) on your PC.
+gradio==6.32.0
+onnxruntime>=1.17
+opencv-python-headless>=4.8
+numpy>=1.23
+requests>=2.31
+pytest
